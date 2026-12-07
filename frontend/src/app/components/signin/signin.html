@@ -1,27 +1,43 @@
 <div class="signin">
   <aside class="signin__brand">
     <a class="signin__logo" routerLink="/"><span class="signin__logo-fed">Fed</span><span class="signin__logo-e">E</span></a>
-    <h1>Your deliveries,<br>on your terms.</h1>
-    <p>Sign in to see your packages and ask FedE to reschedule, hold, or redirect them.</p>
+    <div class="signin__pitch">
+      <h1>Your deliveries,<br>on your terms.</h1>
+      <p>Track, reschedule, hold or redirect a package by asking, in text or by voice. FedE tells you first when something changes.</p>
+      <ul class="signin__trust">
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10V8a6 6 0 1 1 12 0v2M5 10h14v10H5z"/></svg>
+          <div><b>Encrypted in transit and at rest</b><span>HTTPS only, and your address and messages are stored as ciphertext.</span></div>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.500-3.200 7.800-8 9-4.800-1.200-8-4.500-8-9V6l8-3zM9 12l2 2 4-4"/></svg>
+          <div><b>Only your own packages</b><span>Every action is checked against your account before anything changes.</span></div>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"/></svg>
+          <div><b>Sessions end on their own</b><span>You are signed out after an hour, and when you close the tab.</span></div>
+        </li>
+      </ul>
+    </div>
     <a class="signin__back" routerLink="/">Back to the overview</a>
   </aside>
 
   <main class="signin__panel">
     <div class="signin__card">
-      <h2>Sign in</h2>
-      <p class="signin__sub">Customers see their own packages. FedEx agents see every shipment.</p>
+      <h2>Sign in to FedE</h2>
+      <p class="signin__sub">Use your FedE account to manage your deliveries.</p>
       @if (reason() === 'expired') {
         <p class="notice notice--warn">Your session ended, so you were signed out. Sign in again to continue.</p>
       }
 
       <div class="field">
         <label for="si-user">Username</label>
-        <input id="si-user" class="input" type="text" placeholder="e.g. cust001" autocomplete="username"
+        <input id="si-user" class="input" type="text" autocomplete="username"
                [ngModel]="username()" (ngModelChange)="username.set($event)" (keyup.enter)="submit()" />
       </div>
       <div class="field">
         <label for="si-pass">Password</label>
-        <input id="si-pass" class="input" type="password" placeholder="Password" autocomplete="current-password"
+        <input id="si-pass" class="input" type="password" autocomplete="current-password"
                [ngModel]="password()" (ngModelChange)="password.set($event)" (keyup.enter)="submit()" />
       </div>
 
@@ -30,20 +46,26 @@
       <button class="btn btn--primary btn--lg signin__submit" (click)="submit()" [disabled]="loading()">
         {{ loading() ? 'Signing in…' : 'Sign in' }}
       </button>
+      <p class="signin__secure">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10V8a6 6 0 1 1 12 0v2M5 10h14v10H5z"/></svg>
+        Protected sign-in. Passwords are never stored in readable form.
+      </p>
 
-      <div class="signin__divider"><span>or pick a demo account</span></div>
-
-      <div class="signin__demo-list">
-        @for (c of demoCreds; track c.username) {
-          <button class="signin__demo" (click)="fill(c)" [disabled]="loading()">
-            <span class="pill" [class.pill--active]="c.role === 'customer'" [class.pill--in_transit]="c.role === 'agent'">{{ c.role }}</span>
-            <span class="signin__demo-meta">
-              <b>{{ c.label }}</b>
-              <em>{{ c.hint }}</em>
-            </span>
-          </button>
-        }
-      </div>
+      <details class="signin__demo-box">
+        <summary>Evaluating FedE? Use a demo account</summary>
+        <p class="signin__demo-note">Sample accounts on synthetic data. One click signs you in.</p>
+        <div class="signin__demo-list">
+          @for (c of demoCreds; track c.username) {
+            <button class="signin__demo" (click)="fill(c)" [disabled]="loading()">
+              <span class="signin__demo-meta">
+                <b>{{ c.label }}</b>
+                <em>{{ c.hint }}</em>
+              </span>
+              <span class="signin__demo-go" aria-hidden="true">Sign in</span>
+            </button>
+          }
+        </div>
+      </details>
     </div>
   </main>
 </div>

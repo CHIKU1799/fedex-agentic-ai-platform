@@ -1,6 +1,6 @@
 import hmac
 
-from fastapi import APIRouter, Request, UploadFile, File, Depends, HTTPException
+from fastapi import APIRouter, Request, UploadFile, File, Form, Depends, HTTPException
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
@@ -11,13 +11,14 @@ from app.schemas.request_schema import (
 )
 from app.agents.planner_agent import handle_user_query
 from app.agents import watch_agent
-from app.services.barcode_service import decode_barcode
-from app.services import shipment_ops
+from app.agents.voice_agent import VoiceAgent
+from app.services import label_reader, shipment_ops
 from app.db.database import get_db
-from app.db.crud import get_shipment, create_shipment, mark_notification_read
+from app.db.crud import get_shipment, create_shipment
 from app.core.config import settings
+from app.core.uploads import read_capped, require_image
 from app.core.security import (
-    User, authenticate_user, create_access_token, decode_access_token,
+    LoginLocked, User, authenticate_user, create_access_token, decode_access_token,
     require_user, get_effective_user,
 )
 
@@ -29,7 +30,11 @@ router = APIRouter()
 @router.post("/auth/token", response_model=TokenResponse)
 def issue_token(form_data: OAuth2PasswordRequestForm = Depends()):
     """Exchange username/password for a short-lived bearer token."""
-    user = authenticate_user(form_data.username, form_data.password)
+    try:
+        user = authenticate_user(form_data.username, form_data.password)
+    except LoginLocked as locked:
+        raise HTTPException(status_code=429, detail="Too many sign-in attempts. Please try again later.",
+                            headers={"Retry-After": str(locked.retry_after)})
     if not user:
         # Do not reveal whether the username or the password was wrong.
         raise HTTPException(status_code=401, detail="Incorrect username or password")
@@ -52,14 +57,17 @@ def ask_ai(
 # ── Track Shipment (public) ──
 
 @router.get("/track/{tracking_id}")
-def track(tracking_id: str, db: Session = Depends(get_db)):
+def track(tracking_id: str, db: Session = Depends(get_db), user: User = Depends(get_effective_user)):
     shipment = get_shipment(db, tracking_id)
     if not shipment:
         raise HTTPException(status_code=404, detail=f"Shipment {tracking_id} not found")
-    return ShipmentResponse.model_validate(shipment)
+    payload = ShipmentResponse.model_validate(shipment)
+    # Data minimisation: holding a tracking number shows where the package is,
+    # not whose it is. The owner and FedEx agents see the customer reference.
+    if user.role != "agent" and (not user.customer_id or user.customer_id != shipment.customer_id):
+        payload.customer_id = None
+    return payload
 
-
-# ── Weather Impact (public, same access model as /track) ──
 
 @router.get("/weather/{tracking_id}")
 def weather_impact(
@@ -199,6 +207,27 @@ def agentic_analytics(
     return agent_analytics(db)
 
 
+# ── Security posture and audit integrity (agent-only) ──
+
+@router.get("/audit/verify")
+def audit_verify(db: Session = Depends(get_db), user: User = Depends(require_user)):
+    """Recompute the audit hash chain and report whether it is intact."""
+    if user.role != "agent":
+        raise HTTPException(status_code=403, detail="Only FedEx agents can verify the audit trail.")
+    from app.db.crud import verify_audit_chain
+    from app.db.database import audit_is_append_only
+    return {**verify_audit_chain(db), "append_only": audit_is_append_only()}
+
+
+@router.get("/security/posture")
+def security_posture(db: Session = Depends(get_db), user: User = Depends(require_user)):
+    """Every control, the layer it operates in, and its live state."""
+    if user.role != "agent":
+        raise HTTPException(status_code=403, detail="Only FedEx agents can view the security posture.")
+    from app.services.security_posture import posture
+    return posture(db)
+
+
 # ── Customer activity feed (what FedE did for them) ──
 
 @router.get("/activity/{customer_id}")
@@ -290,26 +319,31 @@ def read_notification(
     db: Session = Depends(get_db),
     user: User = Depends(require_user),
 ):
-    notification = mark_notification_read(db, notification_id)
-    if not notification:
-        raise HTTPException(status_code=404, detail="Notification not found")
-    return {"message": "Marked as read"}
+    # Ownership is checked in shipment_ops, the single authorization point:
+    # a customer can only mark their own alerts as read.
+    return shipment_ops.mark_notification_read_for(db, user, notification_id)
 
 
-# ── Scan Barcode / Image ──
+# ── Scan a shipping label (barcode, then OCR) ──
 
 @router.post("/scan")
-async def scan_barcode(file: UploadFile = File(...)):
-    image_bytes = await file.read()
-    tracking_number = decode_barcode(image_bytes)
-    if not tracking_number:
-        raise HTTPException(status_code=400, detail="No barcode detected in image")
-    return {"tracking_number": tracking_number}
+async def scan_label(file: UploadFile = File(...), user: User = Depends(require_user)):
+    """Read the tracking number from a photo of a shipping label.
+
+    The photo is checked (size, real image type), read in memory and
+    discarded. Only a string shaped like a tracking number is returned;
+    any other text on the label never leaves the reader.
+    """
+    image_bytes = await read_capped(file, settings.MAX_IMAGE_BYTES)
+    media_type = require_image(image_bytes)
+    found = label_reader.read_label(image_bytes, media_type)
+    if not found:
+        raise HTTPException(status_code=422,
+                            detail="No tracking number found. Try a closer, sharper photo of the label.")
+    return found
 
 
 # ── Voice Chat (agentic) ──
-
-from app.agents.voice_agent import VoiceAgent
 
 voice_agent = VoiceAgent()
 
@@ -317,8 +351,9 @@ voice_agent = VoiceAgent()
 @router.post("/voice")
 async def voice_chat(
     file: UploadFile = File(...),
+    session_id: str = Form(""),
     db: Session = Depends(get_db),
     user: User = Depends(get_effective_user),
 ):
-    audio_bytes = await file.read()
-    return await voice_agent.process_voice(audio_bytes, db, user)
+    audio_bytes = await read_capped(file, settings.MAX_AUDIO_BYTES)
+    return await voice_agent.process_voice(audio_bytes, db, user, session_id[:64])

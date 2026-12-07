@@ -130,3 +130,52 @@
   .chat { height: calc(100vh - 130px); }
   .msg__body { max-width: 94%; }
 }
+
+/* Docked in the virtual assistant panel */
+.chat--embedded { height: 100%; max-width: none; }
+.chat--embedded .chat__log { padding: 16px 14px; gap: 12px; }
+.chat--embedded .msg__body { max-width: 92%; }
+.chat--embedded .bubble { font-size: 14.5px; }
+.chat--embedded .chat__suggest-btn { font-size: 13px; padding: 6px 12px; }
+.chat--embedded .composer { margin: 0; border-radius: 0; border: none; border-top: 1px solid var(--line); box-shadow: none; padding: 10px 12px; background: var(--paper); }
+
+/* Voice: mic, language, consent, and what was heard */
+.composer__mic, .composer__lang { flex-shrink: 0; border: 1px solid var(--line-strong); background: var(--surface); color: var(--purple); display: inline-flex; align-items: center; justify-content: center; height: 40px; border-radius: 999px; transition: background .15s, border-color .15s, color .15s; }
+.composer__mic { width: 40px; }
+.composer__lang { padding: 0 10px; font-size: 12.5px; font-weight: 700; min-width: 40px; }
+.composer__mic:hover, .composer__lang:hover { border-color: var(--purple); }
+.composer__mic--on { background: var(--bad); border-color: var(--bad); color: #fff; animation: mic-pulse 1.4s ease-out infinite; }
+.composer--listening { border-color: var(--bad); }
+@keyframes mic-pulse { 0% { box-shadow: 0 0 0 0 rgba(180, 38, 42, .45); } 100% { box-shadow: 0 0 0 12px rgba(180, 38, 42, 0); } }
+.micask { margin-top: 8px; padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--purple-soft); font-size: 13.5px; line-height: 1.45; display: flex; flex-direction: column; gap: 10px; }
+.micask__actions { display: flex; gap: 8px; }
+.micerr { margin-top: 8px; font-size: 13px; color: var(--bad); }
+.composer__file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.composer__scan { flex-shrink: 0; width: 40px; height: 40px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--purple); display: inline-flex; align-items: center; justify-content: center; transition: background .15s, border-color .15s, color .15s; }
+.composer__scan:hover:not(:disabled) { border-color: var(--purple); }
+.composer__scan:disabled { opacity: .55; cursor: default; }
+.composer__scan--busy { animation: scan-busy 1s ease-in-out infinite alternate; }
+@keyframes scan-busy { from { opacity: .45; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .composer__scan--busy { animation: none; } }
+.scannote { margin-top: 8px; font-size: 13px; color: var(--ink-soft, inherit); }
+.scannote--bad { color: var(--bad); }
+.chat--embedded .scannote { margin: 0 12px 8px; }
+.chat--embedded .micask, .chat--embedded .micerr { margin: 0 12px 8px; }
+.heard { font-size: 12px; color: var(--muted); }
+.nlp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.nlp__lead { font-weight: 600; }
+.nlp__intent { background: var(--purple); color: #fff; border-radius: 6px; padding: 2px 8px; font-weight: 600; }
+.nlp__detail { border: 1px solid var(--line-strong); border-radius: 6px; padding: 1px 8px; background: var(--surface); }
+.nlp__detail b { color: var(--ink); font-family: var(--mono); font-size: .95em; }
+
+/* ── Understanding signals, handoff, guardrail ───── */
+.mood { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12.5px; }
+.mood__chip { border-radius: 999px; padding: 2px 10px; font-weight: 600; background: var(--paper); color: var(--muted); border: 1px solid var(--line-strong); }
+.mood__chip[data-kind="warn"] { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+.mood__chip[data-kind="bad"] { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
+.guard { font-size: 13px; color: var(--purple); background: var(--purple-soft); border-radius: 8px; padding: 8px 12px; }
+.handoff { background: var(--surface); border: 1px solid var(--line-strong); border-left: 4px solid var(--purple); border-radius: 12px; padding: 12px 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 260px; }
+.handoff--done { border-left-color: var(--ok); }
+.handoff__title { font-weight: 700; }
+.handoff__detail { font-size: 13.5px; color: var(--muted); margin-bottom: 6px; }
+.handoff--done .handoff__detail { margin-bottom: 0; }

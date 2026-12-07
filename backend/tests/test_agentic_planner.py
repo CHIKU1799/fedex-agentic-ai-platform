@@ -10,7 +10,7 @@ agent that plans and acts.
 import json
 
 import app.agents.planner_agent as planner
-from fakes import FakeAnthropic, msg, tool_call
+from fakes import FUTURE_DATE, FakeAnthropic, msg, tool_call
 
 
 def _patch_llm(monkeypatch, fake):
@@ -20,23 +20,23 @@ def _patch_llm(monkeypatch, fake):
 def test_agent_executes_real_reschedule(client, monkeypatch, cust001_auth):
     fake = FakeAnthropic([
         msg(tool_calls=[tool_call("c1", "reschedule_delivery",
-             json.dumps({"tracking_id": "FX100001", "new_date": "2026-12-01"}))]),
-        msg(content="Done — your delivery is now set for 1 December 2026."),
+             json.dumps({"tracking_id": "FX100001", "new_date": FUTURE_DATE}))]),
+        msg(content="Done, your delivery is now set for the new date."),
     ])
     _patch_llm(monkeypatch, fake)
 
     r = client.post("/ask", headers=cust001_auth,
-                    json={"query": "please move FX100001 to December 1st 2026"})
+                    json={"query": f"please move FX100001 to {FUTURE_DATE}"})
     assert r.status_code == 200
     body = r.json()["response"]
     assert body["intent"] == "agentic"
     first = body["actions_taken"][0]
     assert first["tool"] == "reschedule_delivery"
-    assert first["arguments"] == {"tracking_id": "FX100001", "new_date": "2026-12-01"}
+    assert first["arguments"] == {"tracking_id": "FX100001", "new_date": FUTURE_DATE}
     assert first["ok"] is True
     assert first["verified"] is True  # the tool re-read the row before claiming success
     # The real mutation happened:
-    assert client.get("/track/FX100001").json()["eta"] == "2026-12-01"
+    assert client.get("/track/FX100001").json()["eta"] == FUTURE_DATE
     assert client.get("/track/FX100001").json()["status"] == "rescheduled"
 
 

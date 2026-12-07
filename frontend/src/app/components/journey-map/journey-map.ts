@@ -230,10 +230,7 @@ export class JourneyMapComponent implements OnChanges, OnDestroy {
     if (j.status === 'delivered') return 'Delivered! 🎉';
     if (j.hours_remaining === null || j.hours_remaining === undefined) return `ETA ${j.eta}`;
     if (j.hours_remaining === 0) return 'Arriving today!';
-    if (j.hours_remaining < 24) return `~${j.hours_remaining}h to go`;
-    const days = Math.floor(j.hours_remaining / 24);
-    const hours = j.hours_remaining % 24;
-    return hours ? `~${days}d ${hours}h to go` : `~${days}d to go`;
+    return `~${j.hours_remaining}h to go`;
   }
 
   get trace(): TraceCheckpoint[] {

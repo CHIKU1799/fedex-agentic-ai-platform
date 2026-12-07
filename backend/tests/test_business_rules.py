@@ -1,6 +1,9 @@
 """Business-rule guards + input validation, exercised via the REST API."""
 
 
+from fakes import FUTURE_DATE
+
+
 def test_cannot_cancel_delivered(client, agent_auth):
     r = client.post("/cancel", headers=agent_auth,
                     json={"tracking_id": "FX100003", "reason": "x"})
@@ -18,7 +21,7 @@ def test_cancel_then_cannot_reschedule(client, agent_auth):
     assert client.post("/cancel", headers=agent_auth,
                        json={"tracking_id": "FX100005"}).status_code == 200
     r = client.post("/reschedule", headers=agent_auth,
-                    json={"tracking_id": "FX100005", "new_date": "2026-12-01"})
+                    json={"tracking_id": "FX100005", "new_date": FUTURE_DATE})
     assert r.status_code == 400
 
 

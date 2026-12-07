@@ -11,6 +11,9 @@ os.environ["REQUIRE_AUTH"] = "true"
 os.environ["JWT_SECRET"] = "test-secret-fixed-value"
 os.environ["ENV"] = "development"
 os.environ["RATE_LIMIT_REQUESTS"] = "100000"
+os.environ["RATE_LIMIT_AUTH_REQUESTS"] = "100000"
+os.environ["RATE_LIMIT_AI_REQUESTS"] = "100000"
+os.environ["OCR_VISION_FALLBACK"] = "true"
 os.environ["OPENAI_API_KEY"] = ""  # default: offline/fallback unless a test injects a fake client
 os.environ["ANTHROPIC_API_KEY"] = ""  # never let tests reach the real API
 os.environ["GROQ_API_KEY"] = ""    # tests opt in to the Groq provider explicitly
@@ -32,6 +35,19 @@ def fresh_llm_state():
     llm_service._demoted.clear()
     yield
     llm_service._demoted.clear()
+
+
+@pytest.fixture(autouse=True)
+def fresh_session_state():
+    """Escalation counters, pending confirmations and history are per process."""
+    from app.agents import confirmations
+    from app.core import security
+    from app.services import conversation_store, understanding
+    security.reset_login_lockouts()
+    understanding.reset()
+    confirmations.reset()
+    conversation_store._sessions.clear()
+    yield
 
 
 @pytest.fixture(autouse=True)

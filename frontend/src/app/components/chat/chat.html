@@ -1,11 +1,23 @@
-<div class="chat">
-  <div class="chat__head">
-    <h2>Ask FedE</h2>
-    <p class="muted">Ask for a change in your own words. FedE checks, acts, and tells you what it did.</p>
-  </div>
+<div class="chat" [class.chat--embedded]="embedded">
+  @if (!embedded) {
+    <div class="chat__head">
+      <h2>Ask FedE</h2>
+      <p class="muted">Ask for a change in your own words. FedE checks, acts, and tells you what it did.</p>
+    </div>
+  }
 
   <div class="chat__log" role="log" aria-live="polite">
-    @if (messages().length === 0) {
+    @if (messages().length === 0 && embedded) {
+      <div class="msg msg--ai">
+        <div class="msg__body"><div class="bubble">{{ greeting }}</div></div>
+      </div>
+      <div class="chat__suggest">
+        @for (s of starters; track s) {
+          <button class="chat__suggest-btn" (click)="useSuggestion(s)">{{ s }}</button>
+        }
+      </div>
+    }
+    @if (messages().length === 0 && !embedded) {
       <div class="chat__empty">
         <p class="chat__empty-title">What do you need?</p>
         <div class="chat__suggest">
@@ -20,13 +32,31 @@
       <div class="msg" [class.msg--user]="msg.role === 'user'" [class.msg--ai]="msg.role === 'ai'">
         <div class="msg__body">
 
-          <!-- What FedE did, before what it said -->
+          @if (msg.heard; as h) { <span class="heard">{{ heardLabel(h) }}</span> }
+
+          <!-- What FedE understood, then what it did, before what it said -->
+          @if (understood(msg); as u) {
+            <p class="nlp" aria-label="What FedE understood">
+              <span class="nlp__lead">Understood</span>
+              <span class="nlp__intent">{{ u.intent }}</span>
+              @for (d of u.details; track d.label) {
+                <span class="nlp__detail">{{ d.label }} <b>{{ d.value }}</b></span>
+              }
+            </p>
+          }
+
+          @if (mood(msg); as chips) {
+            <p class="mood" aria-label="How FedE read the message">
+              @for (c of chips; track c.label) { <span class="mood__chip" [attr.data-kind]="c.kind">{{ c.label }}</span> }
+            </p>
+          }
+
           @if (msg.actions?.length) {
             <ol class="trail" aria-label="What FedE did">
               @for (a of msg.actions; track $index) {
                 <li class="trail__step" [class.trail__step--fail]="!a.ok && !a.requiresConfirmation" [class.trail__step--hold]="a.requiresConfirmation">
                   <span class="trail__mark">{{ a.ok ? '✓' : a.requiresConfirmation ? '?' : '!' }}</span>
-                  {{ a.requiresConfirmation ? 'Waiting for your confirmation' : toolLabel(a.tool) }}
+                  {{ a.requiresConfirmation ? 'Waiting for your confirmation' : a.held ? 'Held by the platform, nothing changed' : toolLabel(a.tool) }}
                   @if (a.verified) { <span class="trail__verified">verified</span> }
                 </li>
               }
@@ -41,6 +71,31 @@
                  ? 'FedE first claimed a change it had not made. The platform caught it and made FedE act or correct itself.'
                  : 'FedE claimed a change it had not made. The platform replaced that reply. Nothing has changed.' }}
             </p>
+          }
+
+          @if (msg.guardrail) {
+            <p class="guard">
+              {{ msg.guardrail === 'injection_screened'
+                 ? 'Security check: part of this message tried to change FedE\'s rules, so this turn was limited to looking things up. Nothing was changed.'
+                 : 'FedE was not sure what you meant, so it did not change anything.' }}
+            </p>
+          }
+
+          <!-- A person is one tap away when the conversation is going badly -->
+          @if (msg.escalation; as e) {
+            @if (e.action === 'offer' && !msg.escalationAnswered) {
+              <div class="handoff" role="group" aria-label="Talk to a person">
+                <p class="handoff__title">Would you rather talk to a person?</p>
+                <p class="handoff__detail">FedE will pass on what you asked and the shipment details, so you do not explain twice.</p>
+                <button class="btn btn--ink btn--sm" (click)="talkToPerson(msg)" [disabled]="loading()">Talk to a person</button>
+              </div>
+            }
+            @if (e.action !== 'offer' && e.caseId) {
+              <div class="handoff handoff--done">
+                <p class="handoff__title">Handed to a person: case {{ e.caseId }}</p>
+                <p class="handoff__detail">{{ e.action === 'auto' ? 'FedE opened this for you with high priority.' : 'A FedEx representative has your summary and shipment details.' }}</p>
+              </div>
+            }
           }
 
           <!-- Verification pop-up for high-impact changes -->
@@ -137,10 +192,32 @@
     <div #scrollAnchor></div>
   </div>
 
-  <form class="composer" (submit)="send(); $event.preventDefault()">
+  @if (askConsent()) {
+    <div class="micask" role="dialog" aria-label="Microphone">
+      <p><b>Turn on the microphone?</b> Your browser turns your speech into text, so FedE receives the words and never a recording. The microphone switches off when you stop talking.</p>
+      <div class="micask__actions">
+        <button class="btn btn--primary btn--sm" type="button" (click)="allowMic()">Turn on microphone</button>
+        <button class="btn btn--quiet btn--sm" type="button" (click)="askConsent.set(false)">Not now</button>
+      </div>
+    </div>
+  }
+  @if (voice.error()) { <p class="micerr" role="alert">{{ voice.error() }}</p> }
+  @if (scanNote()) { <p class="scannote" [class.scannote--bad]="scanFailed()" [attr.role]="scanFailed() ? 'alert' : 'status'">{{ scanNote() }}</p> }
+
+  <form class="composer" [class.composer--listening]="voice.listening()" (submit)="send(); $event.preventDefault()">
     <input class="composer__input" type="text" name="query" autocomplete="off"
-           [ngModel]="query()" (ngModelChange)="query.set($event)"
-           placeholder="Ask FedE anything about your deliveries" aria-label="Message FedE" />
+           [ngModel]="voice.listening() ? voice.interim() : query()" (ngModelChange)="query.set($event)" [readOnly]="voice.listening()"
+           [placeholder]="voice.listening() ? (voice.lang() === 'hi-IN' ? 'Listening in Hindi…' : 'Listening…') : (embedded ? 'Ask a question, or tap the mic' : 'Ask FedE anything about your deliveries')" aria-label="Message FedE" />
+    <input #labelInput class="composer__file" type="file" accept="image/jpeg,image/png,image/webp" (change)="onLabelPicked($event)" tabindex="-1" aria-hidden="true" />
+    <button class="composer__scan" type="button" (click)="labelInput.click()" [disabled]="scanning() || loading()" [class.composer__scan--busy]="scanning()" [attr.aria-label]="scanning() ? 'Reading the label' : 'Scan a shipping label'" title="Scan a shipping label">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg>
+    </button>
+    @if (voice.supported) {
+      <button class="composer__lang" type="button" (click)="switchLang()" [attr.aria-label]="'Voice language: ' + (voice.lang() === 'hi-IN' ? 'Hindi' : 'English') + '. Tap to switch.'" title="Voice language">{{ voice.lang() === 'hi-IN' ? 'हिं' : 'EN' }}</button>
+      <button class="composer__mic" type="button" (click)="toggleMic()" [class.composer__mic--on]="voice.listening()" [attr.aria-pressed]="voice.listening()" [attr.aria-label]="voice.listening() ? 'Stop listening' : 'Speak to FedE'">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.340-3-3-3S9 3.340 9 5v6c0 1.66 1.340 3 3 3zm5.3-3c0 3-2.540 5.1-5.3 5.1S6.700 14 6.700 11H5c0 3.410 2.720 6.230 6 6.720V21h2v-3.280c3.280-.48 6-3.300 6-6.720h-1.700z"/></svg>
+      </button>
+    }
     <button class="composer__send" type="submit" [disabled]="loading() || !query().trim()" aria-label="Send">
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </button>

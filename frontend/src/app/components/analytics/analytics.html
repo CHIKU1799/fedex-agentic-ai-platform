@@ -19,14 +19,103 @@
   }
 
   @if (data(); as d) {
-    <div class="tiles">
-      <div class="card tile"><span class="tile__value">{{ d.totals.agent_actions }}</span><span class="tile__label">actions taken by FedE</span></div>
-      <div class="card tile"><span class="tile__value">{{ pct(d.totals.success_rate) }}</span><span class="tile__label">completed without error</span></div>
-      <div class="card tile"><span class="tile__value">{{ d.commitments.total }}</span><span class="tile__label">deliveries being watched</span></div>
-      <div class="card tile"><span class="tile__value">{{ d.totals.cases_open }}</span><span class="tile__label">open support cases</span></div>
-      <div class="card tile"><span class="tile__value">{{ d.totals.notifications_sent }}</span><span class="tile__label">customer alerts sent</span></div>
-      <div class="card tile"><span class="tile__value">${{ d.totals.cost_avoided_usd | number:'1.0-0' }}</span><span class="tile__label">failed-attempt cost avoided</span></div>
-    </div>
+    <section class="card band">
+      <div class="band__lead">
+        <svg class="ring" viewBox="0 0 64 64" aria-hidden="true">
+          <circle class="ring__track" cx="32" cy="32" r="27" />
+          <circle class="ring__fill" cx="32" cy="32" r="27" transform="rotate(-90 32 32)" [class.ring__fill--empty]="!measured(d) || !d.totals.success_rate" [attr.stroke-dasharray]="ringDash(d.totals.success_rate)" />
+        </svg>
+        <div class="band__lead-text">
+          @if (measured(d); as n) {
+            <span class="band__big">{{ pct(d.totals.success_rate) }}</span>
+            <span class="band__label">of {{ n | number }} {{ n === 1 ? 'action' : 'actions' }} finished without error@if (d.totals.baseline_actions) {, seeded demo history included}</span>
+          } @else {
+            <span class="band__big">0</span>
+            <span class="band__label">actions so far. Ask FedE for a change and it is counted here.</span>
+          }
+        </div>
+      </div>
+      <dl class="band__stats">
+        <div><dt>deliveries being watched</dt><dd>{{ d.commitments.total }}</dd></div>
+        <div><dt>risky requests stopped by guardrails</dt><dd>{{ d.totals.guardrail_stops || 0 }}</dd></div>
+        <div><dt>open support cases</dt><dd>{{ d.totals.cases_open }}</dd></div>
+        <div><dt>customer alerts sent</dt><dd>{{ d.totals.notifications_sent }}</dd></div>
+        <div><dt>failed-attempt cost avoided</dt><dd>${{ d.totals.cost_avoided_usd | number:'1.0-0' }}</dd></div>
+      </dl>
+    </section>
+
+    @if (d.understanding; as u) {
+      <section class="card ops__box und">
+        <div class="fleet__head">
+          <h3>How customers sounded</h3>
+          <span class="muted">{{ u.turns }} conversation {{ u.turns === 1 ? 'turn' : 'turns' }}. Labels only, no message text is kept</span>
+        </div>
+        @if (!u.turns) {
+          <p class="muted ops__empty">No conversations yet. Ask FedE something from a customer account.</p>
+        } @else {
+          <div class="und__bar" role="img" [attr.aria-label]="'Mood: calm ' + moodShare(u, 'calm') + ' percent, frustrated ' + moodShare(u, 'frustrated') + ' percent, upset ' + moodShare(u, 'upset') + ' percent'">
+            @if (u.sentiment.calm) { <span class="und__seg und__seg--calm" [style.flex-grow]="u.sentiment.calm">Calm {{ u.sentiment.calm }}</span> }
+            @if (u.sentiment.frustrated) { <span class="und__seg und__seg--frustrated" [style.flex-grow]="u.sentiment.frustrated">Frustrated {{ u.sentiment.frustrated }}</span> }
+            @if (u.sentiment.upset) { <span class="und__seg und__seg--upset" [style.flex-grow]="u.sentiment.upset">Upset {{ u.sentiment.upset }}</span> }
+          </div>
+          <dl class="und__stats">
+            <div><dt>urgent requests</dt><dd>{{ u.urgent }}</dd></div>
+            <div><dt>unclear, so nothing was changed</dt><dd>{{ u.low_confidence }}</dd></div>
+            <div><dt>a person was offered</dt><dd>{{ u.escalations.offer || 0 }}</dd></div>
+            <div><dt>handed to a person</dt><dd>{{ handoffs(u) }}</dd></div>
+            <div><dt>injection attempts screened</dt><dd>{{ u.injection_screened }}</dd></div>
+            <div><dt>estimated AI cost per turn</dt><dd>{{ u.est_cost_per_turn_usd === null ? 'n/a' : '$' + u.est_cost_per_turn_usd }}</dd></div>
+          </dl>
+          @if (u.avg_tokens_per_turn) { <p class="und__note">About {{ u.avg_tokens_per_turn | number }} tokens per turn. Cost basis: {{ u.price_basis }}.</p> }
+        }
+      </section>
+    }
+
+    @if (fleet(d); as f) {
+      <section class="card ops__box fleet">
+        <div class="fleet__head">
+          <h3>Fleet right now</h3>
+          <span class="muted">{{ f.total }} {{ f.total === 1 ? 'shipment' : 'shipments' }}, {{ f.attention }} {{ f.attention === 1 ? 'needs' : 'need' }} attention</span>
+        </div>
+        <div class="fleet__bar" role="img" [attr.aria-label]="f.aria">
+          @for (s of f.rows; track s.key) {
+            <span class="fleet__seg" [style.flex-grow]="s.value" [style.background]="s.color" [title]="s.label + ': ' + s.value"></span>
+          }
+        </div>
+        <ul class="fleet__legend">
+          @for (s of f.rows; track s.key) {
+            <li>
+              <span class="fleet__swatch" [style.background]="s.color"></span>
+              <span class="fleet__name">{{ s.label }}</span>
+              <b>{{ s.value }}</b>
+              <span class="fleet__share">{{ s.share }}%</span>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
+    @if (d.customer_priority?.length) {
+      <section class="card ops__box">
+        <div class="fleet__head">
+          <h3>Customers to look after first</h3>
+          <span class="muted">Ranked by how much they ship and what is going wrong for them now</span>
+        </div>
+        <ol class="prio">
+          @for (c of d.customer_priority.slice(0, 5); track c.customer_id) {
+            <li class="prio__row" [attr.data-level]="c.level">
+              <span class="prio__id">{{ c.customer_id }}</span>
+              <span class="prio__meter" role="img" [attr.aria-label]="'Priority score ' + c.score + ' out of 100'">
+                <span class="prio__fill" [style.width.%]="c.score"></span>
+              </span>
+              <b class="prio__score">{{ c.score }}</b>
+              <span class="pill" [class]="'pill pill--' + (c.level === 'critical' ? 'high' : c.level === 'high' ? 'moderate' : 'low')">{{ levelLabel(c.level) }}</span>
+              <span class="prio__why">{{ c.reasons.join(', ') }}</span>
+            </li>
+          }
+        </ol>
+      </section>
+    }
 
     <div class="ops__grid">
       <section class="card ops__box">
@@ -46,13 +135,6 @@
             </li>
           }
         </ul>
-
-        <h3 class="ops__sub">Fleet by status</h3>
-        <div class="statuses">
-          @for (s of objectEntries(d.shipments_by_status); track s.key) {
-            <span class="pill" [class]="'pill pill--' + s.key">{{ s.key.replace('_', ' ') }}: {{ s.value }}</span>
-          }
-        </div>
       </section>
 
       <section class="card ops__box">
@@ -60,6 +142,7 @@
         @if (!d.recent_actions.length) {
           <p class="muted ops__empty">No actions recorded yet. Ask FedE for something from a customer account.</p>
         }
+        @if (d.recent_actions.length) {
         <table class="audit">
           <thead><tr><th>When</th><th>Action</th><th>Result</th></tr></thead>
           <tbody>
@@ -67,12 +150,14 @@
               <tr>
                 <td class="audit__time">{{ when(a.at) }}</td>
                 <td>{{ a.note || a.tool }}</td>
-                <td><span class="pill" [class]="a.ok ? 'pill pill--ok' : 'pill pill--failed'">{{ a.ok ? 'done' : 'failed' }}</span></td>
+                <td><span class="pill" [class]="a.ok ? 'pill pill--ok' : stopped(a) ? 'pill pill--moderate' : 'pill pill--failed'">{{ a.ok ? 'done' : stopped(a) ? 'stopped by guardrail' : 'failed' }}</span></td>
               </tr>
             }
           </tbody>
         </table>
+        }
       </section>
     </div>
+    <app-security-map />
   }
 </div>

@@ -3,65 +3,92 @@
   <header class="nav">
     <div class="nav__inner">
       <a class="logo" routerLink="/"><span class="logo__fed">Fed</span><span class="logo__e">E</span></a>
-      <nav class="nav__links">
+      <nav class="nav__links" aria-label="Sections">
+        <a href="#track">Tracking</a>
+        <a href="#watch">Watch</a>
+        <a href="#why">Why</a>
         <a href="#does">What it does</a>
         <a href="#how">How it works</a>
-        <a href="#secure">Security</a>
-        @if (api.isSignedIn()) {
-          <a class="btn btn--ink" routerLink="/app">Open FedE</a>
-        } @else {
-          <a class="btn btn--ink" routerLink="/signin">Sign in</a>
-        }
+        <a href="#secure">Trust</a>
+        <a href="#value">Value</a>
       </nav>
+      @if (api.isSignedIn()) {
+        <a class="nav__account" routerLink="/app">Open my shipments</a>
+      } @else {
+        <a class="nav__account" routerLink="/signin">Sign in</a>
+      }
     </div>
   </header>
 
-  <!-- Hero: the one memorable thing is the conversation that becomes an action -->
-  <section class="hero">
+  <!-- Hero: the job most visitors came for. The answer arrives in the assistant, bottom right. -->
+  <section class="hero" id="track">
+    <svg class="hero__routes" viewBox="0 0 1200 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <path d="M-20 330 C 220 180, 420 300, 640 170 S 1010 60, 1230 150" />
+      <path d="M-20 120 C 260 220, 520 40, 760 210 S 1080 330, 1230 280" />
+      <path d="M120 440 C 300 300, 560 380, 820 300 S 1100 200, 1230 40" />
+      <circle cx="990" cy="118" r="5" /><circle cx="1090" cy="262" r="5" /><circle cx="880" cy="282" r="5" />
+    </svg>
     <div class="hero__inner">
-      <div class="hero__copy">
-        <h1>Move your delivery by asking for it.</h1>
-        <p class="hero__lede">
-          FedE is the FedEx assistant that does the work. Say when and where you
-          want a package, and it reschedules, holds, or redirects the delivery
-          itself, then keeps watching until it arrives.
-        </p>
-        <div class="hero__cta">
-          <button class="btn btn--primary btn--lg" (click)="start()">
-            {{ api.isSignedIn() ? 'Open FedE' : 'Try it with a demo account' }}
+      <h1>Where is your package?</h1>
+      <p class="hero__lede">Find it here, then ask FedE to move the delivery, hold it for pickup, or send it somewhere else.</p>
+
+      <div class="jobs" role="group" aria-label="What do you want to do">
+        @for (j of jobs; track j.key) {
+          <button class="job" type="button" [class.job--on]="job().key === j.key" [attr.aria-pressed]="job().key === j.key" (click)="job.set(j)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="j.icon" /></svg>
+            {{ j.label }}
           </button>
-          <a class="hero__link" href="#how">How it works</a>
-        </div>
+        }
       </div>
 
-      <div class="demo" aria-label="Example conversation">
-        <div class="demo__top">
-          <span class="demo__dot"></span>
-          <span class="demo__title">Ask FedE</span>
-          <span class="demo__ship">FX100001</span>
-        </div>
-        <div class="demo__msg demo__msg--user">I'm away Thursday. Can this come Friday instead?</div>
-        <ol class="demo__steps" aria-label="What FedE did">
-          <li class="demo__step demo__step--1"><span class="demo__tick">✓</span> Checked FX100001, out for delivery Thursday</li>
-          <li class="demo__step demo__step--2"><span class="demo__tick">✓</span> Checked the forecast for Friday, clear</li>
-          <li class="demo__step demo__step--3"><span class="demo__tick">✓</span> Rescheduled delivery to Friday</li>
-        </ol>
-        <div class="demo__msg demo__msg--bot">
-          Done. FX100001 now arrives Friday. I'll let you know if anything changes on the way.
-        </div>
-        <div class="demo__eta">
-          <span class="demo__eta-old">Thu 29 Oct</span>
-          <span class="demo__eta-arrow" aria-hidden="true">›</span>
-          <span class="demo__eta-new">Fri 30 Oct</span>
-        </div>
+      <form class="trackbar" (submit)="go(); $event.preventDefault()">
+        <input class="trackbar__input" type="text" name="tid" autocomplete="off" aria-label="Tracking ID"
+               placeholder="Tracking ID, e.g. FX100001" [value]="trackingId()" (input)="trackingId.set($any($event.target).value)" />
+        <button class="trackbar__go" type="submit">{{ job().action }}</button>
+      </form>
+      @if (hint()) { <p class="hero__hint" role="alert">{{ hint() }}</p> }
+    </div>
+  </section>
+
+
+  <!-- The two-minute walkthrough, then the problem FedE exists for -->
+  <section class="watch" id="watch">
+    <div class="watch__inner">
+      <div class="watch__copy">
+        <h2>FedE in two minutes</h2>
+        <p>A narrated walkthrough of the working build: an AI conversation in place of the phone menu, by text or by voice, that acts, tells you first, and is secured at every layer.</p>
+        <ul class="watch__beats">
+          <li>Track by typing, change a delivery by voice</li>
+          <li>FedE notices an upset customer and hands over</li>
+          <li>Cancel stops at a confirmation</li>
+          <li>Proactive alerts before you call</li>
+          <li>Encryption, injection screening and the audit chain</li>
+        </ul>
       </div>
+      <video class="watch__video" controls preload="none" playsinline poster="fede-walkthrough-poster.jpg" aria-label="FedE walkthrough video, about two minutes, with narration">
+        <source src="fede-walkthrough.mp4" type="video/mp4" />
+      </video>
+    </div>
+  </section>
+
+  <section class="why" id="why">
+    <div class="why__inner">
+      <h2>The phone menu is a front door nobody likes</h2>
+      <p class="why__lede">Most calls to a delivery company are simple: where is my package, when will it arrive, can I change the delivery. The menu makes customers translate that into "press 1", then repeat it to a person.</p>
+      <dl class="why__stats">
+        <div><dt>88%</dt><dd>prefer a live agent to navigating a phone menu<cite>Clutch, 2019</cite></dd></div>
+        <div><dt>65%</dt><dd>say their reason for calling is often not on the menu<cite>Vonage, 2019</cite></dd></div>
+        <div><dt>45%</dt><dd>name repeating details after a transfer as the top pain<cite>Twilio and OnePoll, 2022</cite></dd></div>
+        <div><dt>9%</dt><dd>fully resolve an issue in self-service today<cite>Gartner, 2019</cite></dd></div>
+      </dl>
+      <p class="why__turn">FedE puts a conversation in front of that menu. It understands the request, acts on the shipment, and hands over to a person with the case summary when a person would do it better. The menu and FedEx Delivery Manager stay in place as the fallback.</p>
     </div>
   </section>
 
   <!-- What it does: three plain rows with real asks -->
   <section class="does" id="does">
     <div class="does__inner">
-      <h2>Three things it does for you</h2>
+      <h2>Self-service that finishes the job, and updates before you ask</h2>
       <div class="does__rows">
         <div class="does__row">
           <h3>Reschedules a delivery</h3>
@@ -79,43 +106,81 @@
           <p class="does__ask">"I need FX100001 before Friday"</p>
         </div>
       </div>
+      <h3 class="caps__title">Ten capabilities, and where each one stands today</h3>
+      <ol class="caps">
+        @for (c of capabilities; track c.name) {
+          <li>
+            <div><b>{{ c.name }}</b><span>{{ c.what }}</span></div>
+            <em class="caps__status" [attr.data-state]="c.state">{{ c.status }}</em>
+          </li>
+        }
+      </ol>
+      <p class="caps__note">The prototype runs on demo data. Anything marked Planned is not in the build, and live FedEx tracking data is the next step.</p>
+    </div>
+  </section>
+
+
+  <!-- Voice: say it instead of typing it -->
+  <section class="voice" id="voice">
+    <div class="voice__inner">
+      <div class="voice__copy">
+        <h2>Or just say it</h2>
+        <p>Tap the microphone and talk the way you would to a person, in English or Hindi. FedE works out what you want, which package, and when. Then it makes the change and answers aloud.</p>
+        <button class="btn btn--primary btn--lg" type="button" (click)="dock?.speak()">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.340-3-3-3S9 3.340 9 5v6c0 1.66 1.340 3 3 3zm5.3-3c0 3-2.540 5.1-5.3 5.1S6.700 14 6.700 11H5c0 3.410 2.720 6.230 6 6.720V21h2v-3.280c3.280-.48 6-3.300 6-6.720h-1.700z"/></svg>
+          Speak to FedE
+        </button>
+        <p class="voice__note">Your browser turns speech into text. FedE receives the words, never a recording, and the microphone switches off when you stop talking.</p>
+      </div>
+      <ol class="voice__flow" aria-label="An example, step by step">
+        <li><span class="voice__step">You say</span><span class="voice__said">"Mera package FX100001 Friday ko bhej do"</span></li>
+        <li><span class="voice__step">FedE hears</span><span>The words, with how sure it is of them</span></li>
+        <li><span class="voice__step">FedE understands</span><span class="voice__parse"><i>Change the delivery date</i><b>Package FX100001</b><b>Date Friday</b></span></li>
+        <li><span class="voice__step">FedE acts</span><span>Checks the package is yours, changes the date, reads it back, and tells you aloud</span></li>
+      </ol>
     </div>
   </section>
 
   <!-- How it works: a real sequence, so numbers are earned -->
   <section class="how" id="how">
     <div class="how__inner">
-      <h2>How it works</h2>
+      <h2>How it works: understand, decide, act, verify</h2>
       <ol class="how__steps">
         <li>
           <span class="how__num">1</span>
           <div>
-            <h3>You ask</h3>
-            <p>Type it or say it. "Where is my package", "move it to Monday", "send it to my office".</p>
+            <h3>Understand</h3>
+            <p>Type it or say it in your own words. The planner reads the request and works out what you want and which package you mean.</p>
           </div>
         </li>
         <li>
           <span class="how__num">2</span>
           <div>
-            <h3>FedE plans</h3>
-            <p>It reads your shipments, checks the route and the weather, and decides which actions get you there.</p>
+            <h3>Decide</h3>
+            <p>It chooses from 15 tools. Each tool is fixed in code to one of three autonomy tiers, so a clever prompt cannot promote it.</p>
           </div>
         </li>
         <li>
           <span class="how__num">3</span>
           <div>
-            <h3>FedE acts, within your permissions</h3>
-            <p>Each action is checked against your account and FedEx rules before anything changes. Big changes wait for your confirmation.</p>
+            <h3>Act</h3>
+            <p>Every tool call passes one authorization point that checks the package is yours. Cancel and redirect wait for your explicit yes.</p>
           </div>
         </li>
         <li>
           <span class="how__num">4</span>
           <div>
-            <h3>You see what happened</h3>
-            <p>A plain confirmation in the chat, the new plan on the map, and a record of every action under Updates.</p>
+            <h3>Verify</h3>
+            <p>After any change FedE re-reads the database and reports success only if the change is there. If a tool fails, it says so.</p>
           </div>
         </li>
       </ol>
+      <div class="tiers" aria-label="Who does what">
+        <div class="tier"><span class="tier__tag">FedE handles</span><b>Read-only</b><p>Track, list packages, weather risk, low-risk dates, routes, alerts, saved preferences</p></div>
+        <div class="tier"><span class="tier__tag">FedE acts, then tells you</span><b>Reversible</b><p>Reschedule, hold for pickup, save a preference, set a delivery goal, open a support case</p></div>
+        <div class="tier tier--ask"><span class="tier__tag">FedE asks first</span><b>High-impact</b><p>Cancel and redirect. The platform holds your confirmation, not the model</p></div>
+        <div class="tier tier--person"><span class="tier__tag">A person handles</span><b>Out of scope</b><p>Disputes, claims, fraud and anything complex, passed on as a case with a summary</p></div>
+      </div>
       <div class="how__cta">
         <button class="btn btn--primary btn--lg" (click)="start()">
           {{ api.isSignedIn() ? 'Open FedE' : 'Sign in with a demo account' }}
@@ -128,21 +193,74 @@
   <!-- Security: the controls, named plainly -->
   <section class="secure" id="secure">
     <div class="secure__inner">
-      <h2>Built so the agent cannot overstep</h2>
-      <p class="secure__lede">FedE can change real deliveries, so every control sits in code the model cannot talk its way around.</p>
+      <h2>Built to earn trust: human-first by design</h2>
+      <p class="secure__lede">In a Gartner survey of 5,728 customers, 64% said they would prefer companies not use AI in customer service. So FedE has to be easier to use than a menu, and easier to escape than one.</p>
       <dl class="secure__list">
+        <div><dt>A human is one request away</dt><dd>Ask for a person at any time. FedE opens a support case with a summary and the shipment details, so you do not explain twice. A live transfer to an agent is planned.</dd></div>
+        <div><dt>FedE says it is an AI</dt><dd>The assistant introduces itself as a virtual assistant and is plain about what it can and cannot do.</dd></div>
+        <div><dt>Every action is recorded, and edits show</dt><dd>Each thing FedE does lands in an audit trail that is append-only and hash-chained, so a changed or missing record is detected.</dd></div>
         <div><dt>Your account, your packages</dt><dd>Sign-in issues a short-lived signed token. Every tool checks that the package belongs to you before it acts, so a customer can never touch someone else's shipment.</dd></div>
         <div><dt>Big changes wait for you</dt><dd>Redirects and cancellations are refused by the tool itself until you confirm in a pop-up, even if the model is tricked into trying.</dd></div>
-        <div><dt>No change is claimed unless it is real</dt><dd>Every change is read back from FedEx systems before FedE says it is done. A reply that claims a change with no action behind it is caught and corrected.</dd></div>
+        <div><dt>No change is claimed unless it is real</dt><dd>Every change is read back from the database before FedE says it is done. A reply that claims a change with no action behind it is caught and corrected.</dd></div>
         <div><dt>One rules engine</dt><dd>The chat agent and the buttons on screen call the same operations layer, so permissions and business rules can never drift apart.</dd></div>
         <div><dt>Your microphone stays yours</dt><dd>Voice asks for consent every time, turns the mic off on its own, and deletes audio right after it is transcribed.</dd></div>
-        <div><dt>Hardened edges</dt><dd>Strict content security policy, allow-listed origins, rate limits, input validation, and sessions that end on their own. Code is scanned on every push.</dd></div>
+<div><dt>It notices how you feel</dt><dd>If you sound frustrated FedE says so and offers a person. If you are upset and stuck, it opens a high-priority case itself. If it is unsure what you meant, it asks instead of acting.</dd></div>
       </dl>
+
+      <h3 class="layers__title">Where each control operates</h3>
+      <p class="secure__lede">A control only protects the boundary it sits on. This is the path a request takes, and what guards each step.</p>
+      <ol class="layers">
+        @for (l of layers; track l.name; let i = $index) {
+          <li>
+            <span class="layers__n">{{ i + 1 }}</span>
+            <div class="layers__where"><b>{{ l.name }}</b><span>{{ l.where }}</span></div>
+            <div class="layers__what">
+              <p>{{ l.controls }}</p>
+              @if (l.planned) { <p class="layers__planned">Planned: {{ l.planned }}</p> }
+            </div>
+          </li>
+        }
+      </ol>
+      <p class="layers__note">FedEx agents see this map live on the Operations screen, with each control checked against the running service.</p>
+
+    </div>
+  </section>
+
+
+  <!-- Business case: illustrative, straight from the team's model -->
+  <section class="value" id="value">
+    <div class="value__inner">
+      <h2>What it is worth</h2>
+      <p class="value__lede">The target is to resolve 35% of all inbound calls end to end, with no agent and no repeat call. That is about half of the roughly 70% we estimate are status and schedule requests.</p>
+      <div class="value__heads">
+        <div><b>35%</b><span>of inbound calls resolved by FedE (target)</span></div>
+        <div><b>$2.6M to $2.8M</b><span>saved per one million calls, before programme cost</span></div>
+        <div><b>35,000</b><span>agent-hours freed per one million calls</span></div>
+      </div>
+      <table class="value__table">
+        <caption>Three scenarios, per one million calls a year</caption>
+        <thead><tr><th scope="col">Scenario</th><th scope="col">Calls resolved by FedE</th><th scope="col">Saving</th><th scope="col">Agent-hours freed</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Conservative</th><td>20%</td><td>$1.48M to $1.58M</td><td>20,000</td></tr>
+          <tr class="value__target"><th scope="row">Target</th><td>35%</td><td>$2.59M to $2.77M</td><td>35,000</td></tr>
+          <tr><th scope="row">Stretch</th><td>50%</td><td>$3.71M to $3.96M</td><td>50,000</td></tr>
+        </tbody>
+      </table>
+      <p class="value__note">Illustrative. Built from public benchmarks: $8.01 per live contact (Gartner, 2019), $0.10 to $0.60 per FedE-resolved contact (our assumption) and 6 minutes of handle time per call. A pilot replaces every one of these with FedEx data.</p>
+
+      <h3 class="road__title">From prototype to scale, one gate at a time</h3>
+      <ol class="road">
+        <li class="road--done"><span>Phases 0 to 2</span><b>Working prototype</b><p>Blueprint and a working build on demo data. Deployment setup and the testing framework are finishing.</p></li>
+        <li><span>Phase 3, proposed</span><b>Integrate and shadow</b><p>Connect live tracking and listen alongside agents. Gate: answers match verified shipment data.</p></li>
+        <li><span>Phase 4, proposed</span><b>Limited live pilot</b><p>A small share of status calls with instant human fallback. Gate: satisfaction no worse than the human baseline.</p></li>
+        <li><span>Phase 5, proposed</span><b>Scale</b><p>Raise the share toward 35%, switch on proactive outreach, add languages and channels.</p></li>
+      </ol>
     </div>
   </section>
 
   <footer class="foot">
     <span><b>FedE</b> for FedEx Digithon 2026, team Purple Route 31</span>
-    <span>Built with FastAPI, Angular, and Claude</span>
+    <span>Working prototype on demo data. Built with Angular, FastAPI and Claude</span>
   </footer>
+  <app-assistant-dock #dock />
 </div>

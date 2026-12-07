@@ -27,7 +27,7 @@
       }
       <ul class="alerts">
         @for (n of notifications(); track n.id) {
-          <li class="alert" [class.alert--read]="n.is_read === 'true'">
+          <li class="alert" [attr.data-kind]="alertKind(n.notification_type)" [class.alert--read]="n.is_read === 'true'">
             <div class="alert__top">
               <span class="pill" [class]="'pill pill--' + n.notification_type">{{ typeLabel(n.notification_type) }}</span>
               <span class="alert__id">{{ n.tracking_id }}</span>

@@ -43,8 +43,9 @@ def speech_to_text(audio_bytes: bytes) -> str:
             if tmp_path and os.path.exists(tmp_path):
                 os.remove(tmp_path)
 
-    except Exception as e:
-        return f"STT Error: {str(e)}"
+    except Exception:
+        # The provider's message can carry request details; keep it out of the reply.
+        return "STT Error: the recording could not be transcribed."
 
 
 # 🔊 Text → Speech (TTS)
@@ -62,5 +63,5 @@ def text_to_speech(text: str) -> bytes:
 
         return response.read()
 
-    except Exception as e:
-        return bytes(f"TTS Error: {str(e)}", "utf-8")
+    except Exception:
+        return bytes("TTS Error: speech could not be generated.", "utf-8")

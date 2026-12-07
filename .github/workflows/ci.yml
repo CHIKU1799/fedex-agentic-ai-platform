@@ -28,7 +28,7 @@ jobs:
           # Core runtime + test deps. OCR/barcode native libs are optional
           # and import-guarded, so we skip them in CI.
           pip install fastapi "uvicorn[standard]" python-multipart pydantic \
-                      sqlalchemy openai python-dotenv loguru pytest httpx bandit pip-audit
+                      sqlalchemy openai python-dotenv loguru cryptography pytest httpx bandit pip-audit
 
       - name: Run tests
         env:

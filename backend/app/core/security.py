@@ -16,7 +16,9 @@ import base64
 import hashlib
 import hmac
 import json
+import secrets
 import time
+from collections import OrderedDict
 from dataclasses import dataclass
 from typing import Optional
 
@@ -34,7 +36,7 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/token", auto_error=False)
 # ── Password hashing (PBKDF2-HMAC-SHA256) ──────────────────────────
 
 def hash_password(password: str, *, iterations: int = 240_000) -> str:
-    salt = hashlib.sha256(str(time.time_ns()).encode()).digest()[:16]
+    salt = secrets.token_bytes(16)  # from the OS random source, never from the clock
     dk = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, iterations)
     return f"pbkdf2_sha256${iterations}${base64.b64encode(salt).decode()}${base64.b64encode(dk).decode()}"
 
@@ -96,7 +98,10 @@ def decode_access_token(token: str) -> dict:
         raise ValueError("bad signature")
 
     payload = json.loads(_b64url_decode(payload_b64))
-    if payload.get("exp", 0) < int(time.time()):
+    if not isinstance(payload, dict) or not isinstance(payload.get("sub"), str) or not payload["sub"]:
+        raise ValueError("malformed token")
+    expires = payload.get("exp", 0)
+    if not isinstance(expires, (int, float)) or expires < int(time.time()):
         raise ValueError("token expired")
     return payload
 
@@ -130,10 +135,69 @@ _USER_DB = {
 }
 
 
+# ── Sign-in lockout ────────────────────────────────────────────────
+# The per-address rate limit slows one client down. This stops a password
+# being guessed for one account from many addresses: a username that keeps
+# getting the wrong password is refused for a while, whoever is asking.
+# Unknown usernames are counted the same way, so the lockout never reveals
+# which usernames exist. Counters live in memory, bounded.
+
+class LoginLocked(Exception):
+    """Too many failed sign-ins for this username."""
+
+    def __init__(self, retry_after: int):
+        super().__init__("sign-in temporarily locked")
+        self.retry_after = retry_after
+
+
+_MAX_TRACKED_LOGINS = 5000
+_failed_logins: "OrderedDict[str, dict]" = OrderedDict()
+# Checked when the username does not exist, so a wrong username takes as
+# long to refuse as a wrong password.
+_DUMMY_HASH = hash_password(secrets.token_urlsafe(16))
+
+
+def _login_key(username: str) -> str:
+    return (username or "").strip().lower()[:64]
+
+
+def _check_not_locked(key: str) -> None:
+    entry = _failed_logins.get(key)
+    if entry and entry["locked_until"] > time.time():
+        raise LoginLocked(int(entry["locked_until"] - time.time()) + 1)
+
+
+def _record_failure(key: str) -> None:
+    now = time.time()
+    entry = _failed_logins.get(key)
+    if not entry or now - entry["first"] > settings.LOGIN_LOCKOUT_SECONDS:
+        entry = {"count": 0, "first": now, "locked_until": 0.0}
+    entry["count"] += 1
+    if entry["count"] >= settings.LOGIN_MAX_FAILURES:
+        entry["locked_until"] = now + settings.LOGIN_LOCKOUT_SECONDS
+        entry["count"] = 0
+        entry["first"] = now
+    _failed_logins[key] = entry
+    _failed_logins.move_to_end(key)
+    while len(_failed_logins) > _MAX_TRACKED_LOGINS:
+        _failed_logins.popitem(last=False)
+
+
+def reset_login_lockouts() -> None:
+    _failed_logins.clear()
+
+
 def authenticate_user(username: str, password: str) -> Optional[User]:
+    """The user for these credentials, or None. Raises ``LoginLocked`` when
+    the username has had too many wrong passwords recently."""
+    key = _login_key(username)
+    _check_not_locked(key)
     record = _USER_DB.get(username)
-    if not record or not verify_password(password, record["password_hash"]):
+    valid = verify_password(password, record["password_hash"] if record else _DUMMY_HASH)
+    if not record or not valid:
+        _record_failure(key)
         return None
+    _failed_logins.pop(key, None)
     return User(username=username, role=record["role"], customer_id=record["customer_id"])
 
 

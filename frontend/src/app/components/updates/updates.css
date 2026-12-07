@@ -14,6 +14,10 @@
 .alerts, .goals, .log { list-style: none; display: flex; flex-direction: column; gap: 10px; }
 
 .alert { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.alert { border-left: 4px solid var(--purple); }
+.alert[data-kind="bad"] { border-left-color: var(--bad); }
+.alert[data-kind="warn"] { border-left-color: var(--warn); }
+.alert[data-kind="ok"] { border-left-color: var(--ok); }
 .alert--read { opacity: .6; }
 .alert__top { display: flex; align-items: center; gap: 10px; }
 .alert__id { font-family: var(--mono); font-size: 13px; font-weight: 600; }

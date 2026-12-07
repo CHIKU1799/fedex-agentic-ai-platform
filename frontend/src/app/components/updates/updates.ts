@@ -94,6 +94,13 @@ export class UpdatesComponent implements OnInit {
     });
   }
 
+  alertKind(t: string): string {
+    if (['delay', 'exception', 'delivery_attempt', 'commitment_at_risk'].includes(t)) return 'bad';
+    if (['weather_alert', 'hold'].includes(t)) return 'warn';
+    if (['delivered', 'commitment_met', 'commitment_recovered'].includes(t)) return 'ok';
+    return 'info';
+  }
+
   typeLabel(t: string): string {
     const labels: Record<string, string> = {
       delay: 'Delay', eta_update: 'New delivery date', delivered: 'Delivered', exception: 'Problem',

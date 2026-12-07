@@ -63,7 +63,7 @@ FastAPI backend (port 8000)
   Auth: OAuth2 password flow -> HS256 JWT (PBKDF2 password hashes, stdlib only)
         |
         v
-Planner agent (app/agents/planner_agent.py)
+Planner agent (app/agents/planner_agent.py -> tool_loop.py)
   Claude (Anthropic API, model claude-haiku-4-5) in a tool-calling loop:
     model plans -> requests a tool -> we execute -> feed result back -> repeat
   Max 5 rounds, then graceful wrap-up. No key? Deterministic keyword fallback.

@@ -60,6 +60,13 @@ export class ApiService {
     return this.http.get(`${API}/health`);
   }
 
+  /** Read the tracking number from a photo of a shipping label (barcode, then OCR). */
+  scanLabel(photo: File): Observable<{ tracking_number: string; method: 'barcode' | 'ocr' | 'vision' }> {
+    const body = new FormData();
+    body.append('file', photo, photo.name);
+    return this.http.post<{ tracking_number: string; method: 'barcode' | 'ocr' | 'vision' }>(`${API}/scan`, body);
+  }
+
   // ── Auth (OAuth2 password flow) ──
   login(username: string, password: string): Observable<any> {
     // The /auth/token endpoint expects form-encoded credentials.
@@ -134,6 +141,10 @@ export class ApiService {
 
   getCommitments(customerId: string): Observable<any> {
     return this.http.get(`${API}/commitments/${customerId}`);
+  }
+
+  getSecurityPosture(): Observable<any> {
+    return this.http.get(`${API}/security/posture`);
   }
 
   runFleetWatch(): Observable<any> {

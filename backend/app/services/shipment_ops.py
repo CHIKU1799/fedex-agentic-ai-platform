@@ -8,11 +8,14 @@ Each function raises fastapi.HTTPException on a rule/authorization failure.
 The agentic tool layer catches those and relays them to the model as a
 structured error; the REST layer lets FastAPI turn them into HTTP responses.
 """
+from datetime import date
+
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.security import User, authorize_shipment_access
 from app.db.crud import (
+    mark_notification_read,
     get_shipment,
     list_shipments_by_customer,
     update_shipment,
@@ -58,6 +61,16 @@ def reschedule(db: Session, user: User, tracking_id: str, new_date: str) -> dict
     authorize_shipment_access(user, shipment.customer_id)
     if shipment.status == "cancelled":
         raise HTTPException(status_code=400, detail="Cannot reschedule a cancelled shipment")
+    # A delivery can only move to today or later. Unparseable dates are left to
+    # the existing input validation; this guards against a wrong year.
+    try:
+        requested = date.fromisoformat(str(new_date).strip()[:10])
+    except ValueError:
+        requested = None
+    if requested is not None and requested < date.today():
+        raise HTTPException(
+            status_code=400,
+            detail=f"{new_date} is in the past (today is {date.today().isoformat()}). Pick today or a later date.")
     updated = update_shipment(db, tracking_id, {"eta": new_date, "status": "rescheduled"})
     if shipment.customer_id:
         create_notification(
@@ -224,6 +237,21 @@ def notifications_for(db: Session, user: User, customer_id: str) -> dict:
             for n in rows
         ],
     }
+
+
+def mark_notification_read_for(db: Session, user: User, notification_id: str) -> dict:
+    """Mark one alert as read. A customer may only touch their own alerts;
+    someone else's alert answers 404 so its existence is not revealed."""
+    from app.db.models import Notification
+    note = db.query(Notification).filter(Notification.id == notification_id).first()
+    if not note:
+        raise HTTPException(status_code=404, detail="Notification not found")
+    try:
+        authorize_shipment_access(user, note.customer_id)
+    except HTTPException:
+        raise HTTPException(status_code=404, detail="Notification not found")
+    mark_notification_read(db, notification_id)
+    return {"message": "Marked as read"}
 
 
 def save_preference(db: Session, user: User, customer_id: str, preference: str, value: str) -> dict:

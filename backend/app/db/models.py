@@ -1,5 +1,6 @@
-from sqlalchemy import Column, Float, String, DateTime, Text
+from sqlalchemy import Column, DDL, Float, Integer, String, DateTime, Text, event
 from datetime import datetime, timezone
+from app.core.crypto import EncryptedText
 from app.db.database import Base
 
 
@@ -12,7 +13,7 @@ class Shipment(Base):
     eta = Column(String)
     customer_id = Column(String, index=True)
     origin = Column(String)
-    destination = Column(String)
+    destination = Column(EncryptedText)   # delivery address: encrypted at rest
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
@@ -23,7 +24,7 @@ class Notification(Base):
     id = Column(String, primary_key=True)
     customer_id = Column(String, index=True)
     tracking_id = Column(String)
-    message = Column(Text)
+    message = Column(EncryptedText)       # encrypted at rest
     notification_type = Column(String)  # delay, eta_update, delivered, exception
     is_read = Column(String, default="false")
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
@@ -37,7 +38,7 @@ class CustomerPreference(Base):
     id = Column(String, primary_key=True)
     customer_id = Column(String, index=True)
     preference = Column(String)  # e.g. delivery_window, preferred_pickup, contact_channel
-    value = Column(Text)
+    value = Column(EncryptedText)         # encrypted at rest
     updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
 
@@ -50,7 +51,7 @@ class SupportCase(Base):
     id = Column(String, primary_key=True)  # e.g. CASE-1A2B3C4D
     customer_id = Column(String, index=True)
     tracking_id = Column(String)
-    summary = Column(Text)
+    summary = Column(EncryptedText)       # encrypted at rest
     priority = Column(String, default="normal")  # low, normal, high
     status = Column(String, default="open")      # open, in_progress, resolved
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
@@ -73,6 +74,42 @@ class AgentEvent(Base):
     customer_id = Column(String, index=True, default="")
     note = Column(Text, default="")            # the "reason" column of the action log
     cost_avoided = Column(Float, default=0.0)  # $ vs the failed-attempt benchmark
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    # Tamper evidence: each record carries a keyed hash of itself and of the
+    # record before it. The table is also append-only (database triggers).
+    seq = Column(Integer, index=True)
+    prev_hash = Column(String, default="")
+    hash = Column(String, default="")
+
+
+# Append-only, enforced by the database: an audit record can be added, never
+# changed or removed. Created with the table, so it also holds in tests.
+for _name, _verb in (("agent_events_no_update", "UPDATE"), ("agent_events_no_delete", "DELETE")):
+    event.listen(AgentEvent.__table__, "after_create", DDL(
+        f"CREATE TRIGGER IF NOT EXISTS {_name} BEFORE {_verb} ON agent_events "
+        "BEGIN SELECT RAISE(ABORT, 'agent_events is append-only'); END").execute_if(dialect="sqlite"))
+
+
+class ConversationSignal(Base):
+    """One row per assistant turn, holding only derived labels (never the
+    message text): what was asked, how the customer sounded, how sure FedE
+    was, what the guardrails did and what the turn cost. Feeds the
+    understanding panel on the Operations screen."""
+    __tablename__ = "conversation_signals"
+
+    id = Column(String, primary_key=True)
+    username = Column(String, default="")
+    customer_id = Column(String, index=True, default="")
+    intent = Column(String, default="")
+    sentiment = Column(String, default="calm")
+    urgency = Column(String, default="normal")
+    confidence = Column(Float, default=0.0)
+    escalation = Column(String, default="none")   # none / offer / auto / requested
+    guardrail = Column(String, default="")        # "" / injection_screened / low_confidence_hold
+    provider = Column(String, default="")
+    prompt_tokens = Column(Integer, default=0)
+    completion_tokens = Column(Integer, default=0)
+    resolved = Column(String, default="false")    # a tool ran successfully and no handoff was needed
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
 

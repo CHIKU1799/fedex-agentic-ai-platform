@@ -2,6 +2,10 @@
 loop can be exercised deterministically without network or API keys."""
 import json
 import types
+from datetime import date, timedelta
+
+# A delivery date that is always in the future, whenever the suite runs.
+FUTURE_DATE = (date.today() + timedelta(days=30)).isoformat()
 
 
 def msg(content=None, tool_calls=None, usage=(100, 20)):

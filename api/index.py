@@ -12,7 +12,7 @@ Serverless notes:
   state persists per warm instance, which is exactly what a judged demo
   needs and nothing more.
 - Barcode/OCR native libs are not installed here; those imports are
-  guarded and /scan degrades gracefully.
+  guarded, and /scan falls back to the AI vision reader when it is on.
 """
 import os
 import sys

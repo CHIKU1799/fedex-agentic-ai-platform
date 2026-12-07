@@ -27,6 +27,21 @@
   @if (error()) { <p class="notice notice--bad">{{ error() }}</p> }
 
   @if (result(); as r) {
+    <section [class]="'card progress progress--' + progressTone()" aria-label="Delivery progress">
+      <ol class="progress__stops">
+        @for (s of stops; track s; let i = $index) {
+          <li class="progress__stop"
+              [class.progress__stop--done]="i < progressStep()"
+              [class.progress__stop--now]="i === progressStep()"
+              [attr.aria-current]="i === progressStep() ? 'step' : null">
+            <span class="progress__dot"></span>
+            <span class="progress__name">{{ s }}</span>
+          </li>
+        }
+      </ol>
+      @if (progressNote(); as note) { <p class="progress__note">{{ note }}</p> }
+    </section>
+
     <div class="ship__grid">
       <aside class="card detail">
         <div class="detail__top">

@@ -62,3 +62,24 @@
   .ship__grid { grid-template-columns: 1fr; }
   .ship__search { min-width: 0; width: 100%; }
 }
+
+/* Delivery progress: five checkpoints, the line fills as the package moves. */
+.progress { padding: 20px 24px 18px; --tone: var(--purple); --tone-soft: var(--purple-soft); }
+.progress--bad { --tone: var(--bad); --tone-soft: var(--bad-soft); }
+.progress--warn { --tone: var(--warn); --tone-soft: var(--warn-soft); }
+.progress--ok { --tone: var(--ok); --tone-soft: var(--ok-soft); }
+.progress__stops { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr) auto; }
+.progress__stop { position: relative; display: flex; flex-direction: column; gap: 10px; padding-right: 12px; font-size: 13.5px; font-weight: 600; color: var(--muted); }
+.progress__stop:not(:last-child)::before { content: ''; position: absolute; top: 7px; left: 16px; right: 0; height: 2px; border-radius: 2px; background: var(--line-strong); }
+.progress__stop--done:not(:last-child)::before { background: var(--purple); }
+.progress__dot { position: relative; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); border: 2px solid var(--line-strong); }
+.progress__stop--done .progress__dot { background: var(--purple); border-color: var(--purple); }
+.progress__stop--done { color: var(--ink); }
+.progress__stop--now .progress__dot { background: var(--tone); border-color: var(--tone); box-shadow: 0 0 0 5px var(--tone-soft); }
+.progress__stop--now { color: var(--tone); }
+.progress__note { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; color: var(--tone); }
+.progress--normal .progress__note { color: var(--muted); }
+@media (max-width: 600px) {
+  .progress { padding: 16px 14px; }
+  .progress__stop { font-size: 11.5px; line-height: 1.25; padding-right: 6px; }
+}

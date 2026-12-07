@@ -204,18 +204,52 @@ export class TrackingComponent implements OnInit {
     return (status || '').replace(/_/g, ' ');
   }
 
+  /** The five checkpoints every package passes, in order. */
+  readonly stops = ['Label created', 'Picked up', 'In transit', 'Out for delivery', 'Delivered'];
+
+  /** Which checkpoint the package is at, from its status. */
+  progressStep(): number {
+    const s = (this.result()?.status || '').toLowerCase();
+    if (s === 'delivered') return 4;
+    if (['out_for_delivery', 'delivery_attempt_failed', 'hold_requested'].includes(s)) return 3;
+    if (['in_transit', 'delayed', 'exception', 'rescheduled', 'redirected'].includes(s)) return 2;
+    if (s === 'picked_up') return 1;
+    return 0;
+  }
+
+  progressTone(): string {
+    const s = (this.result()?.status || '').toLowerCase();
+    if (['delivery_attempt_failed', 'exception', 'cancelled'].includes(s)) return 'bad';
+    if (['delayed', 'hold_requested'].includes(s)) return 'warn';
+    if (s === 'delivered') return 'ok';
+    return 'normal';
+  }
+
+  /** One plain sentence when the package is off the normal path. */
+  progressNote(): string {
+    const r = this.result();
+    switch ((r?.status || '').toLowerCase()) {
+      case 'delivery_attempt_failed': return 'The driver could not hand it over. Pick a new day or hold it for pickup below.';
+      case 'delayed': return 'Running late. FedE is watching it and will tell you if the date moves.';
+      case 'exception': return 'Something interrupted this shipment. It is flagged for a FedEx agent.';
+      case 'hold_requested': return 'Held for pickup at a FedEx location near the destination.';
+      case 'rescheduled': return `Rescheduled. The new delivery date is ${r.eta}.`;
+      case 'redirected': return 'Redirected to a new address.';
+      case 'cancelled': return 'Cancelled. This shipment will not be delivered.';
+      default: return '';
+    }
+  }
+
   /** Big number: time until the planned delivery date, from the ETA itself. */
   countdown(): string {
     const r = this.result();
     if (!r) return '';
     if (r.status === 'delivered') return 'Delivered';
     if (r.status === 'cancelled') return 'Cancelled';
-    const days = this.daysUntil(r.eta);
-    if (days === null) return r.eta || 'Date pending';
-    if (days < 0) return 'Overdue';
-    if (days === 0) return 'Today';
-    if (days === 1) return 'Tomorrow';
-    return `${days} days`;
+    const h = this.hoursUntil(r.eta);
+    if (h === null) return r.eta || 'Date pending';
+    if (h <= 0) return this.hoursText(Math.max(1, -h)) + ' late';
+    return this.hoursText(h);
   }
 
   countdownLabel(): string {
@@ -223,19 +257,22 @@ export class TrackingComponent implements OnInit {
     if (!r) return '';
     if (r.status === 'delivered') return `on ${r.eta}`;
     if (r.status === 'cancelled') return 'this shipment will not be delivered';
-    const days = this.daysUntil(r.eta);
-    if (days === null) return 'planned delivery date';
-    if (days < 0) return `was due ${r.eta}, FedE is on it`;
+    const h = this.hoursUntil(r.eta);
+    if (h === null) return 'planned delivery date';
+    if (h <= 0) return `was due ${r.eta}, FedE is on it`;
     return `until delivery, ${r.eta}`;
   }
 
-  private daysUntil(eta: string): number | null {
+  private hoursText(h: number): string {
+    return h === 1 ? '1 hour' : `${h.toLocaleString()} hours`;
+  }
+
+  /** Whole hours until delivery, taken as 18:00 UTC on the ETA date (same rule as the route map). */
+  private hoursUntil(eta: string): number | null {
     const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(eta || '');
     if (!m) return null;
-    const target = Date.UTC(+m[1], +m[2] - 1, +m[3]);
-    const now = new Date();
-    const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-    return Math.round((target - today) / 86400000);
+    const target = Date.UTC(+m[1], +m[2] - 1, +m[3], 18);
+    return Math.floor((target - Date.now()) / 3600000);
   }
 
   destinationRisk(): string {

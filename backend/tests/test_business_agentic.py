@@ -72,17 +72,17 @@ def test_groq_runs_full_agentic_tool_loop(client, monkeypatch, cust001_auth, stu
     monkeypatch.setattr(planner, "get_llm_client", lambda: None)  # no Anthropic
     stub_groq["set"]([
         groq_msg(tool_calls=[groq_tool_call("c1", "reschedule_delivery",
-                                            json.dumps({"tracking_id": "FX100001", "new_date": "2026-06-05"}))]),
+                                            json.dumps({"tracking_id": "FX100001", "new_date": "2099-06-05"}))]),
         groq_msg(content="Done — rescheduled to June 5."),
     ])
-    resp = client.post("/ask", json={"query": "reschedule FX100001 to 2026-06-05"}, headers=cust001_auth)
+    resp = client.post("/ask", json={"query": "reschedule FX100001 to 2099-06-05"}, headers=cust001_auth)
     body = resp.json()["response"]
     assert body["llm_provider"] == "groq"
     assert body["actions_taken"][0]["tool"] == "reschedule_delivery"
     assert body["actions_taken"][0]["ok"] is True
     assert "June 5" in body["response"]
     # The mutation really happened.
-    assert client.get("/track/FX100001").json()["eta"] == "2026-06-05"
+    assert client.get("/track/FX100001").json()["eta"] == "2099-06-05"
     # Tool results were threaded back in OpenAI format.
     followup = stub_groq["payloads"][1]["messages"]
     assert any(m.get("role") == "tool" and m.get("tool_call_id") == "c1" for m in followup)
@@ -191,7 +191,7 @@ def test_saved_preferences_injected_into_system_prompt(client, monkeypatch, cust
     fake = FakeAnthropic([msg("Evening it is.")])
     monkeypatch.setattr(planner, "get_llm_client", lambda: fake)
     client.post("/ask", json={"query": "when can I get my package?"}, headers=cust001_auth)
-    system = fake.calls[0]["system"]
+    system = " ".join(block["text"] for block in fake.calls[0]["system"])
     assert "delivery_window=after 6pm" in system
 
 
@@ -432,7 +432,7 @@ def test_mutations_are_read_back_verified(client, cust001_auth, monkeypatch):
     from app.core.security import User as _U
     db = SessionLocal()
     outcome = execute_tool("reschedule_delivery",
-                           {"tracking_id": "FX100001", "new_date": "2026-06-08"},
+                           {"tracking_id": "FX100001", "new_date": "2099-06-08"},
                            db, _U(username="cust001", role="customer", customer_id="CUST001"))
     db.close()
     assert outcome["ok"] is True
@@ -537,12 +537,12 @@ def test_fallback_lists_own_shipments(client, monkeypatch, cust001_auth):
 
 def test_fallback_reschedule_with_date_executes_verified(client, monkeypatch, cust001_auth):
     monkeypatch.setattr(planner, "get_llm_client", lambda: None)
-    resp = client.post("/ask", json={"query": "reschedule FX100001 to 2026-09-10"},
+    resp = client.post("/ask", json={"query": "reschedule FX100001 to 2099-09-10"},
                        headers=cust001_auth)
     data = resp.json()["response"]["data"]
     assert data["verified"] is True
     assert "verified" in data["message"]
-    assert client.get("/track/FX100001").json()["eta"] == "2026-09-10"
+    assert client.get("/track/FX100001").json()["eta"] == "2099-09-10"
 
 
 def test_fallback_weather_chains_outlook_when_risky(client, monkeypatch, cust001_auth):

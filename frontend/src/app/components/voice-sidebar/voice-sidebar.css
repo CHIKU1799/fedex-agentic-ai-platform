@@ -16,13 +16,13 @@
   z-index: 301;
   display: flex;
   flex-direction: column;
-  box-shadow: -4px 0 24px rgba(0, 0, 0, 0.18);
   transform: translateX(100%);
   transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .fede-sidebar.is-open {
   transform: translateX(0);
+  box-shadow: -4px 0 24px rgba(46, 10, 92, 0.18);
 }
 
 .fede-sidebar__header {

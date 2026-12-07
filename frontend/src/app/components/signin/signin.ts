@@ -5,12 +5,12 @@ import { ApiService } from '../../services/api.service';
 
 interface DemoCred { label: string; username: string; password: string; role: string; hint: string; }
 
-// Dev-only demo credentials, surfaced so judges can sign in in one click.
+// Demo access for evaluators, kept out of the way of the real sign-in form.
 const DEMO_CREDS: DemoCred[] = [
-  { label: 'FedEx Agent',  username: 'agent',   password: 'fedex-agent-demo', role: 'agent',    hint: 'sees and manages all shipments' },
-  { label: 'Customer 001', username: 'cust001', password: 'cust001-demo',     role: 'customer', hint: 'sees only their own packages' },
-  { label: 'Customer 002', username: 'cust002', password: 'cust002-demo',     role: 'customer', hint: 'has a delayed shipment; other packages: denied' },
-  { label: 'Customer 003', username: 'cust003', password: 'cust003-demo',     role: 'customer', hint: 'fresh shipment, try redirect or cancel' },
+  { label: 'Home recipient',         username: 'cust001', password: 'cust001-demo',     role: 'customer', hint: 'Three packages, one missed delivery to fix' },
+  { label: 'Small business shipper', username: 'cust002', password: 'cust002-demo',     role: 'customer', hint: 'A delayed shipment to sort out' },
+  { label: 'First-time customer',    username: 'cust003', password: 'cust003-demo',     role: 'customer', hint: 'A new shipment that can still be redirected' },
+  { label: 'FedEx support agent',    username: 'agent',   password: 'fedex-agent-demo', role: 'agent',    hint: 'Operations, audit trail and the security map' },
 ];
 
 @Component({

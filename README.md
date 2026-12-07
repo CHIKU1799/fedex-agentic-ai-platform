@@ -218,14 +218,21 @@ Returns all proactive notifications (delays, ETA updates, cancellations) for a c
 PATCH /notifications/{notification_id}/read
 ```
 
-### Scan Barcode
+### Scan a shipping label
 ```
-POST /scan
+POST /scan            (signed in)
 Content-Type: multipart/form-data
 
-file: <image file with barcode>
+file: <JPEG, PNG or WebP photo of the label, up to 4 MB>
+
+-> {"tracking_number": "FX100001", "method": "barcode" | "ocr" | "vision"}
 ```
-Requires `pyzbar` native libraries (zbar) installed on the system.
+Three readers are tried in order: the barcode (`pyzbar`, needs zbar), the
+printed text (Tesseract OCR, needs the `tesseract` binary), then the AI vision
+reader when the first two find nothing (`OCR_VISION_FALLBACK=true`, needs an
+Anthropic key). Missing libraries are skipped. Only a string shaped like a
+tracking number is returned; the photo and any other text on it are discarded.
+In the app, use the scan button next to the microphone in Ask FedE.
 
 ### Voice Chat
 ```
@@ -387,7 +394,7 @@ After running `python seed_data.py`, sign in as `cust001` / `cust001-demo` (or `
 | Notifications | ✅ Yes |
 | Voice chat — OpenAI Whisper STT (`/voice`) | ❌ Requires API key (most accurate) |
 | Voice chat — Browser STT fallback | ✅ Yes (auto-fallback, less accurate with numbers) |
-| Barcode scan (`/scan`) | ⚠️ Requires pyzbar native libraries |
+| Label scan (`/scan`): barcode, OCR, AI vision | ✅ Each reader is optional; whichever is installed is used |
 
 ## Project Structure
 
@@ -406,14 +413,22 @@ fedex_agentic_ai_platform/
 │       ├── api/
 │       │   └── routes.py ← All API endpoints
 │       ├── agents/
-│       │   ├── planner_agent.py   ← Intent detection & routing
-│       │   ├── tracking_agent.py  ← Shipment lookup
-│       │   ├── voice_agent.py     ← Voice pipeline (STT→AI→TTS)
-│       │   └── ocr_agent.py       ← Image text extraction
+│       │   ├── planner_agent.py   ← Entry point: read, plan and act, hand over, close the turn
+│       │   ├── tool_loop.py       ← Model tool-calling loop and the platform's gates
+│       │   ├── agent_tools.py     ← Tool registry (schema, autonomy tier, verify) + governance pipeline
+│       │   ├── prompts.py         ← System prompt (cacheable part + per-turn context)
+│       │   ├── integrity.py       ← A claimed change must be backed by a tool call
+│       │   ├── confirmations.py   ← Customer's own "yes" for high-impact actions
+│       │   ├── handoff.py         ← Escalation to a person
+│       │   ├── offline_router.py  ← Deterministic path when no AI provider answers
+│       │   ├── watch_agent.py     ← Proactive fleet watch
+│       │   └── voice_agent.py     ← Voice in, same planner as text
 │       ├── services/
-│       │   ├── llm_service.py     ← OpenAI chat completion
-│       │   ├── speech_service.py  ← OpenAI STT & TTS
-│       │   └── barcode_service.py ← Barcode decoding
+│       │   ├── shipment_ops.py    ← Business rules + the single authorization point
+│       │   ├── llm_service.py     ← Anthropic and Groq providers, one interface
+│       │   ├── label_reader.py    ← Label scan: barcode, OCR, AI vision
+│       │   ├── understanding.py   ← Intent, mood, urgency, confidence, escalation policy
+│       │   └── speech_service.py  ← Whisper speech to text
 │       ├── db/
 │       │   ├── database.py ← DB connection (SQLite/PostgreSQL)
 │       │   ├── models.py   ← Shipment & Notification tables
@@ -421,8 +436,13 @@ fedex_agentic_ai_platform/
 │       ├── schemas/
 │       │   └── request_schema.py ← Request/response validation
 │       └── core/
-│           ├── config.py  ← Environment config
-│           └── logger.py  ← Logging setup
+│           ├── config.py     ← Environment config
+│           ├── security.py   ← JWT, password hashing, sign-in lockout, roles
+│           ├── middleware.py ← Security headers, size cap, rate limits
+│           ├── uploads.py    ← Upload size and type checks
+│           ├── guardrails.py ← PII masking, prompt-injection screen
+│           ├── crypto.py     ← Field encryption at rest
+│           └── logger.py     ← Logging setup
 └── frontend/
     ├── package.json
     ├── angular.json
@@ -474,7 +494,7 @@ fedex_agentic_ai_platform/
 ## Notes
 
 - The SQLite database file (`fedex.db`) is auto-created in the `backend/` folder on first run.
-- `/scan` endpoint requires zbar native libraries. On Windows, install from https://sourceforge.net/projects/zbar/
+- `/scan` reads barcodes with zbar (on Windows, install from https://sourceforge.net/projects/zbar/) and printed labels with Tesseract (`brew install tesseract` on macOS). Without either, it uses the AI vision reader if an Anthropic key is set.
 - `/voice` endpoint uses OpenAI Whisper for speech-to-text. Without an API key, the voice sidebar automatically falls back to browser SpeechRecognition (less accurate with alphanumeric IDs like FX100001).
 - General `/ask` queries (non-tracking) require a valid `OPENAI_API_KEY`. Tracking, reschedule, redirect, cancel, and notification APIs work without it.
 - Logs are written to `backend/logs/app.log`.
